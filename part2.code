@@ -1,14 +1,18 @@
+/*
+ * Part 2 - Ultrasonic Sensor (HC-SR04) + Servo Motor (SG90)
+ * Distance measurement and servo scanning — no DC motors
+ */
+
 #include <Servo.h>
 
-// تعريف منافذ الألتراسونيك والسيرفو
-#define TRIG_PIN 10
-#define ECHO_PIN 11
-#define SERVO_PIN 9
+#define TRIG_PIN 9
+#define ECHO_PIN 10
+#define SERVO_PIN 6
+#define OBSTACLE_CM 10
 
-Servo myServo;
+Servo scanServo;
 
-// دالة قياس المسافة بالألتراسونيك (بالسم)
-long getDistance() {
+long readDistanceCM() {
   digitalWrite(TRIG_PIN, LOW);
   delayMicroseconds(2);
   digitalWrite(TRIG_PIN, HIGH);
@@ -17,35 +21,33 @@ long getDistance() {
 
   long duration = pulseIn(ECHO_PIN, HIGH, 30000);
   if (duration == 0) return 999;
-  return duration * 0.034 / 2; // تحويل إلى سنتيمترات
+  return duration * 0.034 / 2;
 }
 
 void setup() {
   pinMode(TRIG_PIN, OUTPUT);
   pinMode(ECHO_PIN, INPUT);
-
-  myServo.attach(SERVO_PIN);
-  myServo.write(90); // وضع السيرفو في المنتصف (90 درجة)
-
-  Serial.begin(9600);
+  scanServo.attach(SERVO_PIN);
+  scanServo.write(90);
 }
 
 void loop() {
-  long distance = getDistance();
+  long distance = readDistanceCM();
 
-  // الشرط: إذا اكتشف الحساس عائقاً على مسافة 10 سم أو أقل
-  if (distance <= 10 && distance > 0) {
-    // تدوير السيرفو لتغيير الاتجاه ومسح المنطقة
-    myServo.write(0);   // دوران لليمين
+  if (distance <= OBSTACLE_CM) {
+    scanServo.write(30);
     delay(500);
-    myServo.write(180); // دوران لليسار
+    long leftDist = readDistanceCM();
+
+    scanServo.write(150);
     delay(500);
-    myServo.write(90);  // إعادة السيرفو للمنتصف
-    delay(500);
+    long rightDist = readDistanceCM();
+
+    scanServo.write(90);
+    delay(300);
   } else {
-    // الوضع الطبيعي (السيرفو متجه للأمام)
-    myServo.write(90);
+    scanServo.write(90);
   }
 
-  delay(100); // فحص مستمر كل 0.1 ثانية
+  delay(100);
 }

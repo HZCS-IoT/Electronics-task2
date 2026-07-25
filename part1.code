@@ -1,111 +1,101 @@
-// ============================================================
-// حل المهمة الأولى: التحكم بـ 4 محركات DC (معدّل حسب منافذك)
-// ============================================================
+/*
+ * Part 1 - L293D Chip + 4 DC Motors
+ * Sequence: Forward 30s -> Backward 60s -> Turn 60s
+ */
 
-// بنوز المحركات اليسرى (المحرك 1 و 2 على التوازي)
-#define ENA 3  // للتحكم بالسرعة (PWM)
-#define IN1 2  // الاتجاه 1
-#define IN2 4  // الاتجاه 2
+#define MOTOR_SPEED 200
 
-// بنوز المحركات اليمنى (المحرك 3 و 4 على التوازي) - توصيلك الجديد
-#define ENB 5   // Enable 3&4 (PWM ~5)
-#define IN3 13  // Input 3 (Pin 13)
-#define IN4 12  // Input 4 (Pin 12)
+#define M1_EN   3
+#define M1_IN1 12
+#define M1_IN2  4
+#define M3_EN   5
+#define M3_IN1  7
+#define M3_IN2  8
 
-// دالة إيقاف جميع المحركات
-void stopMotors() {
-  digitalWrite(IN1, LOW);
-  digitalWrite(IN2, LOW);
-  digitalWrite(IN3, LOW);
-  digitalWrite(IN4, LOW);
-  analogWrite(ENA, 0);
-  analogWrite(ENB, 0);
+#define M2_EN  11
+#define M2_IN1 13
+#define M2_IN2  2
+#define M4_EN   6
+#define M4_IN1 10
+#define M4_IN2  9
+
+void setupMotorPins() {
+  pinMode(M1_EN, OUTPUT);  pinMode(M1_IN1, OUTPUT);  pinMode(M1_IN2, OUTPUT);
+  pinMode(M2_EN, OUTPUT);  pinMode(M2_IN1, OUTPUT);  pinMode(M2_IN2, OUTPUT);
+  pinMode(M3_EN, OUTPUT);  pinMode(M3_IN1, OUTPUT);  pinMode(M3_IN2, OUTPUT);
+  pinMode(M4_EN, OUTPUT);  pinMode(M4_IN1, OUTPUT);  pinMode(M4_IN2, OUTPUT);
 }
 
-// 1. الحركة للأمام
-void moveForward(int speedVal = 200) {
-  analogWrite(ENA, speedVal);
-  analogWrite(ENB, speedVal);
-  digitalWrite(IN1, HIGH);
-  digitalWrite(IN2, LOW);
-  digitalWrite(IN3, HIGH);
-  digitalWrite(IN4, LOW);
+void runMotor(int en, int in1, int in2, bool forward, int speed) {
+  digitalWrite(in1, forward ? HIGH : LOW);
+  digitalWrite(in2, forward ? LOW : HIGH);
+  analogWrite(en, speed);
 }
 
-// 2. الحركة للخلف
-void moveBackward(int speedVal = 200) {
-  analogWrite(ENA, speedVal);
-  analogWrite(ENB, speedVal);
-  digitalWrite(IN1, LOW);
-  digitalWrite(IN2, HIGH);
-  digitalWrite(IN3, LOW);
-  digitalWrite(IN4, HIGH);
-}
-
-// 3. الانعطاف لليمين
-void turnRight(int speedVal = 200) {
-  analogWrite(ENA, speedVal);
-  analogWrite(ENB, speedVal);
-  digitalWrite(IN1, HIGH);
-  digitalWrite(IN2, LOW);
-  digitalWrite(IN3, LOW);
-  digitalWrite(IN4, HIGH);
-}
-
-// 4. الانعطاف لليسار
-void turnLeft(int speedVal = 200) {
-  analogWrite(ENA, speedVal);
-  analogWrite(ENB, speedVal);
-  digitalWrite(IN1, LOW);
-  digitalWrite(IN2, HIGH);
-  digitalWrite(IN3, HIGH);
-  digitalWrite(IN4, LOW);
+void stopMotor(int en) {
+  analogWrite(en, 0);
 }
 
 void setup() {
-  pinMode(ENA, OUTPUT);
-  pinMode(IN1, OUTPUT);
-  pinMode(IN2, OUTPUT);
-  
-  pinMode(ENB, OUTPUT);
-  pinMode(IN3, OUTPUT);
-  pinMode(IN4, OUTPUT);
+  setupMotorPins();
+}
 
-  stopMotors();
-  delay(1000); // انتظار ثانية عند البدء
+void moveForward() {
+  runMotor(M1_EN, M1_IN1, M1_IN2, true,  MOTOR_SPEED);
+  runMotor(M2_EN, M2_IN1, M2_IN2, true,  MOTOR_SPEED);
+  runMotor(M3_EN, M3_IN1, M3_IN2, true,  MOTOR_SPEED);
+  runMotor(M4_EN, M4_IN1, M4_IN2, true,  MOTOR_SPEED);
+}
+
+void moveBackward() {
+  runMotor(M1_EN, M1_IN1, M1_IN2, false, MOTOR_SPEED);
+  runMotor(M2_EN, M2_IN1, M2_IN2, false, MOTOR_SPEED);
+  runMotor(M3_EN, M3_IN1, M3_IN2, false, MOTOR_SPEED);
+  runMotor(M4_EN, M4_IN1, M4_IN2, false, MOTOR_SPEED);
+}
+
+void turnLeft() {
+  runMotor(M1_EN, M1_IN1, M1_IN2, false, MOTOR_SPEED);
+  runMotor(M3_EN, M3_IN1, M3_IN2, false, MOTOR_SPEED);
+  runMotor(M2_EN, M2_IN1, M2_IN2, true,  MOTOR_SPEED);
+  runMotor(M4_EN, M4_IN1, M4_IN2, true,  MOTOR_SPEED);
+}
+
+void turnRight() {
+  runMotor(M1_EN, M1_IN1, M1_IN2, true,  MOTOR_SPEED);
+  runMotor(M3_EN, M3_IN1, M3_IN2, true,  MOTOR_SPEED);
+  runMotor(M2_EN, M2_IN1, M2_IN2, false, MOTOR_SPEED);
+  runMotor(M4_EN, M4_IN1, M4_IN2, false, MOTOR_SPEED);
+}
+
+void stopAll() {
+  stopMotor(M1_EN);
+  stopMotor(M2_EN);
+  stopMotor(M3_EN);
+  stopMotor(M4_EN);
 }
 
 void loop() {
-  // --------------------------------------------------
-  // 1. للأمام لمدة 30 ثانية
-  // --------------------------------------------------
-  moveForward(200);
-  delay(30000); // 30 ثانية
-  
-  stopMotors();
-  delay(1000);
+  moveForward();
+  delay(30000);
 
-  // --------------------------------------------------
-  // 2. للخلف لمدة دقيقة كاملة (60 ثانية)
-  // --------------------------------------------------
-  moveBackward(200);
-  delay(60000); // 60 ثانية
-  
-  stopMotors();
-  delay(1000);
+  stopAll();
+  delay(500);
 
-  // --------------------------------------------------
-  // 3. التناوب بين اليمين واليسار لمدة دقيقة (60 ثانية)
-  // (3 ثوانٍ يمين + 3 ثوانٍ يسار) × 10 مرات = 60 ثانية
-  // --------------------------------------------------
-  for (int i = 0; i < 10; i++) {
-    turnRight(200);
+  moveBackward();
+  delay(60000);
+
+  stopAll();
+  delay(500);
+
+  unsigned long t = millis();
+  while (millis() - t < 60000) {
+    turnLeft();
     delay(3000);
-    
-    turnLeft(200);
+    turnRight();
     delay(3000);
   }
 
-  stopMotors();
-  delay(5000); // توقف 5 ثوانٍ قبل إعادات الدورة
+  stopAll();
+  delay(2000);
 }

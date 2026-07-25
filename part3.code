@@ -1,175 +1,124 @@
+/*
+ * Part 3 - Full System: DC Motors + Ultrasonic + Servo
+ * Stop, scan, reverse, and redirect when obstacle <= 10 cm
+ */
+
 #include <Servo.h>
 
-// ============================================================
-// المشروع الشامل: 4 محركات DC + محرك سيرفو + حساس ألتراسونيك
-// ============================================================
+#define MOTOR_SPEED 180
+#define OBSTACLE_CM 10
 
-// منافذ التحكم بمحركات الجانب الأيسر (L293D)
-#define ENA 3   // التحكم بالسرعة PWM
-#define IN1 2   // الاتجاه 1
-#define IN2 4   // الاتجاه 2
+#define M1_EN 3   #define M1_IN1 12  #define M1_IN2 4
+#define M3_EN 5   #define M3_IN1 7   #define M3_IN2 8
+#define M2_EN 11  #define M2_IN1 13  #define M2_IN2 2
+#define M4_EN 6   #define M4_IN1 10  #define M4_IN2 9
 
-// منافذ التحكم بمحركات الجانب الأيمن (L293D)
-#define ENB 5   // التحكم بالسرعة PWM (~5)
-#define IN3 13  // الاتجاه 1
-#define IN4 12  // الاتجاه 2
-
-// منافذ محرك السيرفو وحساس الألتراسونيك
-#define SERVO_PIN 9   // إشارة السيرفو
-#define TRIG_PIN 10   // إرسال الألتراسونيك
-#define ECHO_PIN 11   // استقبال الألتراسونيك
+#define TRIG_PIN A0
+#define ECHO_PIN A1
+#define SERVO_PIN A2
 
 Servo scanServo;
 
-// ------------------------------------------------------------
-// 1. دالة قياس المسافة بواسطة الألتراسونيك (بالسنتيمتر)
-// ------------------------------------------------------------
-long getDistance() {
+void setupMotorPins() {
+  pinMode(M1_EN, OUTPUT); pinMode(M1_IN1, OUTPUT); pinMode(M1_IN2, OUTPUT);
+  pinMode(M2_EN, OUTPUT); pinMode(M2_IN1, OUTPUT); pinMode(M2_IN2, OUTPUT);
+  pinMode(M3_EN, OUTPUT); pinMode(M3_IN1, OUTPUT); pinMode(M3_IN2, OUTPUT);
+  pinMode(M4_EN, OUTPUT); pinMode(M4_IN1, OUTPUT); pinMode(M4_IN2, OUTPUT);
+}
+
+void runMotor(int en, int in1, int in2, bool forward, int speed) {
+  digitalWrite(in1, forward ? HIGH : LOW);
+  digitalWrite(in2, forward ? LOW : HIGH);
+  analogWrite(en, speed);
+}
+
+void stopAll() {
+  analogWrite(M1_EN, 0);
+  analogWrite(M2_EN, 0);
+  analogWrite(M3_EN, 0);
+  analogWrite(M4_EN, 0);
+}
+
+void moveForward() {
+  runMotor(M1_EN, M1_IN1, M1_IN2, true, MOTOR_SPEED);
+  runMotor(M2_EN, M2_IN1, M2_IN2, true, MOTOR_SPEED);
+  runMotor(M3_EN, M3_IN1, M3_IN2, true, MOTOR_SPEED);
+  runMotor(M4_EN, M4_IN1, M4_IN2, true, MOTOR_SPEED);
+}
+
+void moveBackward() {
+  runMotor(M1_EN, M1_IN1, M1_IN2, false, MOTOR_SPEED);
+  runMotor(M2_EN, M2_IN1, M2_IN2, false, MOTOR_SPEED);
+  runMotor(M3_EN, M3_IN1, M3_IN2, false, MOTOR_SPEED);
+  runMotor(M4_EN, M4_IN1, M4_IN2, false, MOTOR_SPEED);
+}
+
+void turnLeft() {
+  runMotor(M1_EN, M1_IN1, M1_IN2, false, MOTOR_SPEED);
+  runMotor(M3_EN, M3_IN1, M3_IN2, false, MOTOR_SPEED);
+  runMotor(M2_EN, M2_IN1, M2_IN2, true, MOTOR_SPEED);
+  runMotor(M4_EN, M4_IN1, M4_IN2, true, MOTOR_SPEED);
+}
+
+void turnRight() {
+  runMotor(M1_EN, M1_IN1, M1_IN2, true, MOTOR_SPEED);
+  runMotor(M3_EN, M3_IN1, M3_IN2, true, MOTOR_SPEED);
+  runMotor(M2_EN, M2_IN1, M2_IN2, false, MOTOR_SPEED);
+  runMotor(M4_EN, M4_IN1, M4_IN2, false, MOTOR_SPEED);
+}
+
+long readDistanceCM() {
   digitalWrite(TRIG_PIN, LOW);
   delayMicroseconds(2);
   digitalWrite(TRIG_PIN, HIGH);
   delayMicroseconds(10);
   digitalWrite(TRIG_PIN, LOW);
 
-  long duration = pulseIn(ECHO_PIN, HIGH, 30000); // زمن الاستجابة
+  long duration = pulseIn(ECHO_PIN, HIGH, 30000);
   if (duration == 0) return 999;
-  return duration * 0.034 / 2; // تحويل إلى سم
+  return duration * 0.034 / 2;
 }
 
-// ------------------------------------------------------------
-// 2. دوال الحركة الأساسية للمحركات
-// ------------------------------------------------------------
-void stopMotors() {
-  digitalWrite(IN1, LOW);
-  digitalWrite(IN2, LOW);
-  digitalWrite(IN3, LOW);
-  digitalWrite(IN4, LOW);
-  analogWrite(ENA, 0);
-  analogWrite(ENB, 0);
-}
-
-void moveForward(int speedVal = 200) {
-  analogWrite(ENA, speedVal);
-  analogWrite(ENB, speedVal);
-  digitalWrite(IN1, HIGH);
-  digitalWrite(IN2, LOW);
-  digitalWrite(IN3, HIGH);
-  digitalWrite(IN4, LOW);
-}
-
-void moveBackward(int speedVal = 200) {
-  analogWrite(ENA, speedVal);
-  analogWrite(ENB, speedVal);
-  digitalWrite(IN1, LOW);
-  digitalWrite(IN2, HIGH);
-  digitalWrite(IN3, LOW);
-  digitalWrite(IN4, HIGH);
-}
-
-void turnRight(int speedVal = 200) {
-  analogWrite(ENA, speedVal);
-  analogWrite(ENB, speedVal);
-  digitalWrite(IN1, HIGH);
-  digitalWrite(IN2, LOW);
-  digitalWrite(IN3, LOW);
-  digitalWrite(IN4, HIGH);
-}
-
-void turnLeft(int speedVal = 200) {
-  analogWrite(ENA, speedVal);
-  analogWrite(ENB, speedVal);
-  digitalWrite(IN1, LOW);
-  digitalWrite(IN2, HIGH);
-  digitalWrite(IN3, HIGH);
-  digitalWrite(IN4, LOW);
-}
-
-// ------------------------------------------------------------
-// 3. دالة تفادي العائق (شرط المهمة الثانية)
-// ------------------------------------------------------------
-void handleObstacle() {
-  stopMotors(); // 1. توقف فوري للمحركات عند كشف عائق <= 10 سم
-
-  // 2. مسح المنطقة باستخدام محرك السيرفو
-  scanServo.write(45);
+void avoidObstacle() {
+  stopAll();
   delay(300);
-  scanServo.write(135);
+
+  scanServo.write(30);
+  delay(500);
+  long leftDist = readDistanceCM();
+
+  scanServo.write(150);
+  delay(500);
+  long rightDist = readDistanceCM();
+
+  scanServo.write(90);
   delay(300);
-  scanServo.write(90); // إعادة السيرفو للمنتصف
-  delay(200);
 
-  // 3. التراجع للخلف والدوران لتغيير المسار
-  moveBackward(200);
-  delay(1000);
-  turnRight(200);
-  delay(800);
+  moveBackward();
+  delay(600);
 
-  stopMotors();
-}
-
-// دالة منفذة للحركة مع الفحص المستمر للحساس
-bool runWithSafety(void (*moveFunc)(int), unsigned long durationMs) {
-  unsigned long startTime = millis();
-  while (millis() - startTime < durationMs) {
-    long dist = getDistance();
-
-    // إذا تم اكتشاف عائق على مسافة 10 سم أو أقل
-    if (dist <= 10 && dist > 0) {
-      handleObstacle();
-      return false; // تم توقيف الحركة بسبب العائق
-    }
-
-    moveFunc(200);
-    delay(50); // فحص مستمر كل 50 ملي ثانية
+  if (leftDist > rightDist) {
+    turnLeft();
+  } else {
+    turnRight();
   }
-  return true;
+  delay(800);
+  stopAll();
 }
 
-// ------------------------------------------------------------
-// 4. الإعداد والدورة الرئيسية (Setup & Loop)
-// ------------------------------------------------------------
 void setup() {
-  pinMode(ENA, OUTPUT);
-  pinMode(IN1, OUTPUT);
-  pinMode(IN2, OUTPUT);
-
-  pinMode(ENB, OUTPUT);
-  pinMode(IN3, OUTPUT);
-  pinMode(IN4, OUTPUT);
-
+  setupMotorPins();
   pinMode(TRIG_PIN, OUTPUT);
   pinMode(ECHO_PIN, INPUT);
-
   scanServo.attach(SERVO_PIN);
-  scanServo.write(90); // توجيه السيرفو للأمام برأسه
-
-  stopMotors();
-  delay(1000);
+  scanServo.write(90);
 }
 
 void loop() {
-  // 1. للأمام لمدة 30 ثانية (مع المراقبة بالحساس)
-  runWithSafety(moveForward, 30000);
-  stopMotors();
-  delay(1000);
-
-  // 2. للخلف لمدة دقيقة (60 ثانية) (مع المراقبة بالحساس)
-  runWithSafety(moveBackward, 60000);
-  stopMotors();
-  delay(1000);
-
-  // 3. التناوب بين اليمين واليسار لمدة دقيقة (60 ثانية)
-  unsigned long altStart = millis();
-  bool toggle = true;
-  while (millis() - altStart < 60000) {
-    if (toggle) {
-      if (!runWithSafety(turnRight, 3000)) break;
-    } else {
-      if (!runWithSafety(turnLeft, 3000)) break;
-    }
-    toggle = !toggle;
+  if (readDistanceCM() <= OBSTACLE_CM) {
+    avoidObstacle();
+  } else {
+    moveForward();
   }
-
-  stopMotors();
-  delay(5000); // توقف 5 ثوانٍ قبل إعادة الدورة
+  delay(100);
 }
