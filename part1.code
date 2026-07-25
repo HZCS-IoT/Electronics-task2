@@ -1,0 +1,111 @@
+// ============================================================
+// حل المهمة الأولى: التحكم بـ 4 محركات DC (معدّل حسب منافذك)
+// ============================================================
+
+// بنوز المحركات اليسرى (المحرك 1 و 2 على التوازي)
+#define ENA 3  // للتحكم بالسرعة (PWM)
+#define IN1 2  // الاتجاه 1
+#define IN2 4  // الاتجاه 2
+
+// بنوز المحركات اليمنى (المحرك 3 و 4 على التوازي) - توصيلك الجديد
+#define ENB 5   // Enable 3&4 (PWM ~5)
+#define IN3 13  // Input 3 (Pin 13)
+#define IN4 12  // Input 4 (Pin 12)
+
+// دالة إيقاف جميع المحركات
+void stopMotors() {
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, LOW);
+  analogWrite(ENA, 0);
+  analogWrite(ENB, 0);
+}
+
+// 1. الحركة للأمام
+void moveForward(int speedVal = 200) {
+  analogWrite(ENA, speedVal);
+  analogWrite(ENB, speedVal);
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+}
+
+// 2. الحركة للخلف
+void moveBackward(int speedVal = 200) {
+  analogWrite(ENA, speedVal);
+  analogWrite(ENB, speedVal);
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, HIGH);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+}
+
+// 3. الانعطاف لليمين
+void turnRight(int speedVal = 200) {
+  analogWrite(ENA, speedVal);
+  analogWrite(ENB, speedVal);
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+}
+
+// 4. الانعطاف لليسار
+void turnLeft(int speedVal = 200) {
+  analogWrite(ENA, speedVal);
+  analogWrite(ENB, speedVal);
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, HIGH);
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+}
+
+void setup() {
+  pinMode(ENA, OUTPUT);
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+  
+  pinMode(ENB, OUTPUT);
+  pinMode(IN3, OUTPUT);
+  pinMode(IN4, OUTPUT);
+
+  stopMotors();
+  delay(1000); // انتظار ثانية عند البدء
+}
+
+void loop() {
+  // --------------------------------------------------
+  // 1. للأمام لمدة 30 ثانية
+  // --------------------------------------------------
+  moveForward(200);
+  delay(30000); // 30 ثانية
+  
+  stopMotors();
+  delay(1000);
+
+  // --------------------------------------------------
+  // 2. للخلف لمدة دقيقة كاملة (60 ثانية)
+  // --------------------------------------------------
+  moveBackward(200);
+  delay(60000); // 60 ثانية
+  
+  stopMotors();
+  delay(1000);
+
+  // --------------------------------------------------
+  // 3. التناوب بين اليمين واليسار لمدة دقيقة (60 ثانية)
+  // (3 ثوانٍ يمين + 3 ثوانٍ يسار) × 10 مرات = 60 ثانية
+  // --------------------------------------------------
+  for (int i = 0; i < 10; i++) {
+    turnRight(200);
+    delay(3000);
+    
+    turnLeft(200);
+    delay(3000);
+  }
+
+  stopMotors();
+  delay(5000); // توقف 5 ثوانٍ قبل إعادات الدورة
+}

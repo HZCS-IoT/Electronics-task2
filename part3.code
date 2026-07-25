@@ -1,0 +1,175 @@
+#include <Servo.h>
+
+// ============================================================
+// المشروع الشامل: 4 محركات DC + محرك سيرفو + حساس ألتراسونيك
+// ============================================================
+
+// منافذ التحكم بمحركات الجانب الأيسر (L293D)
+#define ENA 3   // التحكم بالسرعة PWM
+#define IN1 2   // الاتجاه 1
+#define IN2 4   // الاتجاه 2
+
+// منافذ التحكم بمحركات الجانب الأيمن (L293D)
+#define ENB 5   // التحكم بالسرعة PWM (~5)
+#define IN3 13  // الاتجاه 1
+#define IN4 12  // الاتجاه 2
+
+// منافذ محرك السيرفو وحساس الألتراسونيك
+#define SERVO_PIN 9   // إشارة السيرفو
+#define TRIG_PIN 10   // إرسال الألتراسونيك
+#define ECHO_PIN 11   // استقبال الألتراسونيك
+
+Servo scanServo;
+
+// ------------------------------------------------------------
+// 1. دالة قياس المسافة بواسطة الألتراسونيك (بالسنتيمتر)
+// ------------------------------------------------------------
+long getDistance() {
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+
+  long duration = pulseIn(ECHO_PIN, HIGH, 30000); // زمن الاستجابة
+  if (duration == 0) return 999;
+  return duration * 0.034 / 2; // تحويل إلى سم
+}
+
+// ------------------------------------------------------------
+// 2. دوال الحركة الأساسية للمحركات
+// ------------------------------------------------------------
+void stopMotors() {
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, LOW);
+  analogWrite(ENA, 0);
+  analogWrite(ENB, 0);
+}
+
+void moveForward(int speedVal = 200) {
+  analogWrite(ENA, speedVal);
+  analogWrite(ENB, speedVal);
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+}
+
+void moveBackward(int speedVal = 200) {
+  analogWrite(ENA, speedVal);
+  analogWrite(ENB, speedVal);
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, HIGH);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+}
+
+void turnRight(int speedVal = 200) {
+  analogWrite(ENA, speedVal);
+  analogWrite(ENB, speedVal);
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+}
+
+void turnLeft(int speedVal = 200) {
+  analogWrite(ENA, speedVal);
+  analogWrite(ENB, speedVal);
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, HIGH);
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+}
+
+// ------------------------------------------------------------
+// 3. دالة تفادي العائق (شرط المهمة الثانية)
+// ------------------------------------------------------------
+void handleObstacle() {
+  stopMotors(); // 1. توقف فوري للمحركات عند كشف عائق <= 10 سم
+
+  // 2. مسح المنطقة باستخدام محرك السيرفو
+  scanServo.write(45);
+  delay(300);
+  scanServo.write(135);
+  delay(300);
+  scanServo.write(90); // إعادة السيرفو للمنتصف
+  delay(200);
+
+  // 3. التراجع للخلف والدوران لتغيير المسار
+  moveBackward(200);
+  delay(1000);
+  turnRight(200);
+  delay(800);
+
+  stopMotors();
+}
+
+// دالة منفذة للحركة مع الفحص المستمر للحساس
+bool runWithSafety(void (*moveFunc)(int), unsigned long durationMs) {
+  unsigned long startTime = millis();
+  while (millis() - startTime < durationMs) {
+    long dist = getDistance();
+
+    // إذا تم اكتشاف عائق على مسافة 10 سم أو أقل
+    if (dist <= 10 && dist > 0) {
+      handleObstacle();
+      return false; // تم توقيف الحركة بسبب العائق
+    }
+
+    moveFunc(200);
+    delay(50); // فحص مستمر كل 50 ملي ثانية
+  }
+  return true;
+}
+
+// ------------------------------------------------------------
+// 4. الإعداد والدورة الرئيسية (Setup & Loop)
+// ------------------------------------------------------------
+void setup() {
+  pinMode(ENA, OUTPUT);
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+
+  pinMode(ENB, OUTPUT);
+  pinMode(IN3, OUTPUT);
+  pinMode(IN4, OUTPUT);
+
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+
+  scanServo.attach(SERVO_PIN);
+  scanServo.write(90); // توجيه السيرفو للأمام برأسه
+
+  stopMotors();
+  delay(1000);
+}
+
+void loop() {
+  // 1. للأمام لمدة 30 ثانية (مع المراقبة بالحساس)
+  runWithSafety(moveForward, 30000);
+  stopMotors();
+  delay(1000);
+
+  // 2. للخلف لمدة دقيقة (60 ثانية) (مع المراقبة بالحساس)
+  runWithSafety(moveBackward, 60000);
+  stopMotors();
+  delay(1000);
+
+  // 3. التناوب بين اليمين واليسار لمدة دقيقة (60 ثانية)
+  unsigned long altStart = millis();
+  bool toggle = true;
+  while (millis() - altStart < 60000) {
+    if (toggle) {
+      if (!runWithSafety(turnRight, 3000)) break;
+    } else {
+      if (!runWithSafety(turnLeft, 3000)) break;
+    }
+    toggle = !toggle;
+  }
+
+  stopMotors();
+  delay(5000); // توقف 5 ثوانٍ قبل إعادة الدورة
+}
